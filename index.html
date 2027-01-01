@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Folio Motion · Demo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#e8e4dc;font-family:system-ui;color:#252923}main{width:min(90vw,720px);padding:24px}h1{font-size:clamp(26px,4vw,42px);margin:0 0 8px}p{line-height:1.5}.book{position:relative;display:grid;grid-template-columns:1fr 1fr;height:clamp(180px,55vw,350px);perspective:1200px;background:#503f30;border:8px solid #503f30;border-radius:10px;overflow:visible}.page{background:#fbf5e7;padding:15%;display:grid;place-items:center;text-align:center;border:1px solid #d5c9b2;color:#39332b;font:clamp(15px,3vw,30px) Georgia,serif}.mesh{position:absolute;left:50%;top:0;width:0;height:100%;transform-style:preserve-3d;pointer-events:none}.strip{position:absolute;left:0;top:0;height:100%;transform-origin:left center;background:#fbf5e7;box-shadow:inset 0 0 1px #bbae97;backface-visibility:visible}.controls{display:flex;justify-content:space-between;margin-top:18px}button{background:#294b39;color:white;padding:12px 20px;font:inherit;border:0;border-radius:6px;cursor:pointer}button:disabled{opacity:.5}
+</style><main><h1>Folio Motion</h1><p>A small, data-free geometry engine for a paper-like page turn, adapted from the BARAKAH reader. The demo uses plain, decorative pages.</p><div class="book" id="book"><div class="page" id="left">Page 1</div><div class="page" id="right">Page 2</div></div><div class="controls"><button id="prev" disabled>Previous</button><button id="next">Next</button></div><p id="status" role="status">Pages 1–2</p></main>
+<script type="module">
+import {curlKeyframes} from './curl-geometry.mjs';
+const book=document.querySelector('#book'),left=document.querySelector('#left'),right=document.querySelector('#right'),prev=document.querySelector('#prev'),next=document.querySelector('#next'),status=document.querySelector('#status');
+let page=1,busy=false;
+function commit(to){page=to;left.textContent='Page '+page;right.textContent='Page '+(page+1);status.textContent='Pages '+page+'–'+(page+1);busy=false;prev.disabled=page<=1;next.disabled=page>=7;}
+async function turn(direction){
+ if(busy)return;const to=page+2*direction;if(to<1||to>7)return;busy=true;prev.disabled=next.disabled=true;
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches||!Element.prototype.animate){commit(to);return;}
+ const width=right.getBoundingClientRect().width,frames=curlKeyframes({width,direction}),mesh=document.createElement('div');mesh.className='mesh';mesh.setAttribute('aria-hidden','true');mesh.inert=true;book.append(mesh);
+ const animations=[];
+ for(let i=0;i<frames[0].strips.length;i++){const strip=document.createElement('div');strip.className='strip';strip.style.width=(width/frames[0].strips.length+.25)+'px';mesh.append(strip);animations.push(strip.animate(frames.map(f=>{const s=f.strips[i];return{offset:f.offset,transform:'translate3d('+s.x+'px,0,'+s.z+'px) rotateY('+(-s.angle)+'rad)',backgroundColor:'rgba(251,245,231,'+(1-s.shade*.8)+')'}}),{duration:1180,fill:'both'}));}
+ try{await Promise.all(animations.map(a=>a.finished));}catch{}finally{mesh.remove();commit(to);}
+}
+prev.onclick=()=>turn(-1);next.onclick=()=>turn(1);
+</script></html>
